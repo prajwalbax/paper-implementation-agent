@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+/* Shortsman design tokens. Use as Tailwind utilities: bg-paper, text-ink, border-ink, bg-sunny, shadow-tactile, font-display... */
+@theme {
+  --color-ink: #1f1b16;
+  --color-ink-soft: #4a4339;
+  --color-paper: #fffbf0;
+  --color-sunny: #ffd23f;
+  --color-sunny-tint: #fff3c4;
+  --color-orange: #ff8a3d;
+  --color-orange-dark: #e0661a;
+  --color-success: #2e9e5b;
+  --color-error: #d64545;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  --font-hand: var(--font-caveat), cursive;
+
+  --radius-card: 16px;
+
+  --shadow-tactile: 4px 4px 0 var(--color-ink);
+  --shadow-tactile-pressed: 2px 2px 0 var(--color-ink);
+}
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  line-height: 1.6;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-orange);
+  outline-offset: 2px;
+}
+
+/* Hand-drawn scribbles draw themselves in. */
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.scribble path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: draw 600ms ease-out 200ms forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scribble path {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}
