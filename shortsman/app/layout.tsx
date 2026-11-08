@@ -1,5 +1,7 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Caveat, Inter } from "next/font/google";
+import { Analytics } from "@/components/Analytics";
+import { SITE } from "@/lib/site";
 import "./globals.css";
 
 const inter = Inter({
@@ -18,8 +20,26 @@ const caveat = Caveat({
 });
 
 export const metadata: Metadata = {
-  title: "Shortsman — Less blah. More aha.",
-  description: "Turn overexplained AI responses into clear, concise answers in seconds.",
+  metadataBase: new URL(SITE.url),
+  title: "Shortsman: Long answers? Put them in Shorts.",
+  description: SITE.description,
+  applicationName: SITE.name,
+  openGraph: {
+    type: "website",
+    siteName: SITE.name,
+    title: "Shortsman: Long answers? Put them in Shorts.",
+    description: SITE.description,
+    url: "/",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Shortsman: Long answers? Put them in Shorts.",
+    description: SITE.description,
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#ffd23f",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -28,7 +48,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${inter.variable} ${bricolage.variable} ${caveat.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        {children}
+        <Analytics />
+      </body>
     </html>
   );
 }

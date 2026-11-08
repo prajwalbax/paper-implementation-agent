@@ -1,0 +1,50 @@
+name: Shortsman CI
+
+on:
+  push:
+    branches: [main]
+    paths: ["shortsman/**", ".github/workflows/shortsman-ci.yml"]
+  pull_request:
+    paths: ["shortsman/**", ".github/workflows/shortsman-ci.yml"]
+
+concurrency:
+  group: shortsman-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: shortsman
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: shortsman/package-lock.json
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      # Builds without secrets: config is read lazily at request time.
+      - run: npm run build
+
+      # End-to-end tests against the production build (API mocked in the browser, no Groq key).
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test
+        env:
+          CI: "true"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces
+          path: shortsman/test-results
+          retention-days: 7

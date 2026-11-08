@@ -1,36 +1,58 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Shortsman
 
-## Getting Started
+**Less blah. More aha.** Paste a long AI answer, pick a size (S ~5 / M ~15 / L ~30 words), get a short version that keeps the meaning. No account, nothing stored.
 
-First, run the development server:
+Next.js 16 · TypeScript · Tailwind 4 · Groq (`openai/gpt-oss-120b`, falls back to `-20b`) · Upstash Redis · Umami (optional)
+
+## Run it locally
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local   # then set GROQ_API_KEY (or GROQ_MOCK=1 to work offline)
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+With `GROQ_MOCK=1` (development only) the API returns the first N words instead of calling Groq. Put `[mock:busy]`, `[mock:quota]`, `[mock:fail]` or `[mock:slow]` in the text to preview error states.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Command | What it does |
+|---|---|
+| `npm run dev` | Dev server |
+| `npm run check` | Lint + typecheck + unit tests (run before pushing) |
+| `npm test` | Unit/route tests (Vitest) |
+| `npm run e2e` | Production build + Playwright tests, desktop and mobile (API mocked in the browser) |
+| `npm run eval` | Prompt quality eval against the real Groq API (~15K tokens, ~2.5 min). Target: ≥18/20 |
+| `npm run build` | Production build |
 
-## Learn More
+## How a shorten works
 
-To learn more about Next.js, take a look at the following resources:
+```
+Browser ── POST /api/shorten {text, preset, regenerate}
+  app/api/shorten/route.ts
+    1. same-origin check, 16 KB body cap, zod validation (lib/validate.ts)
+    2. already short enough? return it unchanged (no AI call)
+    3. per-visitor rate limit on a salted IP hash (lib/limits)
+    4. per-model token budget under Groq's free tier; skip spent models (lib/limits)
+    5. Groq call with timeout, retries and model fallback (lib/provider/groq.ts)
+    6. clean up output (lib/postprocess.ts); stricter retry if over the word cap
+    7. record token usage (numbers only), return {output, inWords, outWords}
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Pasted text is never stored or logged. The prompt lives in `lib/prompt.ts` (versioned; bump `PROMPT_VERSION` and rerun `npm run eval` after any change).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Configuration
 
-## Deploy on Vercel
+Everything is in `.env.example`. Server-only values (`GROQ_API_KEY`, Upstash, salt) never reach the browser. `NEXT_PUBLIC_*` values are public and inlined at build time. Optional features hide themselves when unset: analytics (`NEXT_PUBLIC_UMAMI_ID`), feedback link (`NEXT_PUBLIC_FEEDBACK_URL`), contact email (`NEXT_PUBLIC_CONTACT_EMAIL`).
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Without Upstash, rate limits and budgets fall back to in-memory counters (fine locally, not shared across serverless instances in production).
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Project map
+
+- `app/`: page, privacy page, API route, OG image, robots/sitemap
+- `components/`: tool, mascot, scribbles, sections, buttons
+- `lib/`: config, prompt, provider, limits, validation, analytics, share card
+- `eval/`: prompt eval samples, checks and runner
+- `tests/`: Vitest unit and route tests · `e2e/`: Playwright tests
+
+Launching? See [LAUNCH.md](LAUNCH.md).

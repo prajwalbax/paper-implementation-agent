@@ -40,3 +40,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# prompt eval output
+/eval/results/
+
+# playwright
+/test-results/
+/playwright-report/
