@@ -11,8 +11,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { loadEnvConfig } from "@next/env";
 import { cleanOutput } from "../lib/postprocess";
-import { countWords, presetWords } from "../lib/presets";
-import { maxWordsFor, PROMPT_VERSION } from "../lib/prompt";
+import { countWords, wordCeiling } from "../lib/presets";
+import { PROMPT_VERSION } from "../lib/prompt";
 import { GroqProvider } from "../lib/provider/groq";
 import { ShortenError } from "../lib/provider/types";
 import { checkOutput } from "./checks";
@@ -48,7 +48,9 @@ async function main() {
 
   for (const [i, sample] of samples.entries()) {
     if (i > 0) await sleep(delayMs);
-    const target = presetWords(sample.preset);
+    const inWords = countWords(sample.text);
+    const ceiling = wordCeiling(sample.preset, inWords);
+    const input = { text: sample.text, level: sample.preset, ceiling, temperature: 0.3 };
     const started = Date.now();
     let raw = "";
     let strictRetry = false;
@@ -57,14 +59,14 @@ async function main() {
 
     for (let attempt = 0; attempt < 4; attempt++) {
       try {
-        let r = await provider.shorten({ text: sample.text, words: target, temperature: 0.3 });
+        let r = await provider.shorten(input);
         tokens += r.usage.inputTokens + r.usage.outputTokens;
         raw = r.text;
-        // Same rule as the API route: over the cap gets one stricter retry, kept only if shorter.
+        // Same rule as the API route: over the ceiling gets one stricter retry, kept only if shorter.
         const first = cleanOutput(raw);
-        if (first && countWords(first) > maxWordsFor(target)) {
+        if (first && countWords(first) > ceiling) {
           strictRetry = true;
-          r = await provider.shorten({ text: sample.text, words: target, temperature: 0.3, strict: true });
+          r = await provider.shorten({ ...input, strict: true });
           tokens += r.usage.inputTokens + r.usage.outputTokens;
           const retried = cleanOutput(r.text);
           if (retried && countWords(retried) < countWords(first)) raw = r.text;
@@ -84,11 +86,11 @@ async function main() {
     }
 
     const cleaned = error ? null : cleanOutput(raw);
-    const checks = error ? [{ name: "request", pass: false, detail: error }] : checkOutput(sample, target, raw, cleaned);
+    const checks = error ? [{ name: "request", pass: false, detail: error }] : checkOutput(sample, ceiling, raw, cleaned);
     const pass = checks.every((c) => c.pass);
     const failed = checks.filter((c) => !c.pass);
 
-    console.log(`${pass ? "✓" : "✗"} ${sample.id} [${sample.preset.toUpperCase()} ~${target}]${strictRetry ? " (strict retry)" : ""}`);
+    console.log(`${pass ? "✓" : "✗"} ${sample.id} [${sample.preset.toUpperCase()} ${inWords}→${countWords(cleaned ?? "")} words, ceiling ${ceiling}]${strictRetry ? " (strict retry)" : ""}`);
     console.log(`    ${cleaned ?? "(no output)"}`);
     for (const c of failed) console.log(`    ✗ ${c.name}${c.detail ? ` (${c.detail})` : ""}`);
 

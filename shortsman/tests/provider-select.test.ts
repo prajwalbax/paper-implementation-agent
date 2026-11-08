@@ -29,7 +29,7 @@ describe("getProvider", () => {
 
     it("keeps the first N words without calling Groq", async () => {
       const { getProvider } = await loadWith({ GROQ_MOCK: "1", NODE_ENV: "development" });
-      const result = await getProvider().shorten({ text, words: 5, temperature: 0.3 });
+      const result = await getProvider().shorten({ text, level: "s", ceiling: 10, temperature: 0.3 });
       expect(result).toMatchObject({ text: "one two three four five…", model: "mock" });
     });
 
@@ -40,7 +40,7 @@ describe("getProvider", () => {
     ])("[mock:%s] raises %s", async (hook, code, retryAfter) => {
       const { getProvider } = await loadWith({ GROQ_MOCK: "1", NODE_ENV: "development" });
       await expect(
-        getProvider().shorten({ text: `${text} [mock:${hook}]`, words: 5, temperature: 0.3 }),
+        getProvider().shorten({ text: `${text} [mock:${hook}]`, level: "s", ceiling: 10, temperature: 0.3 }),
       ).rejects.toMatchObject({ code, retryAfter });
     });
 

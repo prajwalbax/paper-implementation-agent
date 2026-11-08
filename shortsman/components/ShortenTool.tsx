@@ -7,7 +7,8 @@ import {
   MIN_INPUT_WORDS,
   PRESETS,
   countWords,
-  presetWords,
+  getPreset,
+  wordCeiling,
   type PresetId,
   type ShortenErrorCode,
   type ShortenResponse,
@@ -321,14 +322,17 @@ export function ShortenTool() {
                   value={p.id}
                   checked={preset === p.id}
                   onChange={() => choosePreset(p.id)}
-                  aria-label={`${p.name}, about ${p.words} words`}
+                  aria-label={`${p.name}: ${p.blurb}`}
                   className="sr-only"
                 />
                 {p.label}
               </label>
             ))}
           </div>
-          <p className="text-sm text-ink-soft">~{presetWords(preset)} words</p>
+          <p className="text-sm text-ink-soft" aria-live="polite">
+            <span className="font-semibold text-ink">{getPreset(preset).blurb}</span>
+            {words >= MIN_INPUT_WORDS && !tooLong && <> · up to {wordCeiling(preset, words)} words</>}
+          </p>
         </fieldset>
 
         <button

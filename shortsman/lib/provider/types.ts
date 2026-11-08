@@ -1,8 +1,10 @@
-import type { ShortenErrorCode } from "../presets";
+import type { PresetId, ShortenErrorCode } from "../presets";
 
 export type ShortenInput = {
   text: string;
-  words: number;
+  level: PresetId;
+  /** Most words the answer may use (scaled to the input; see wordCeiling). */
+  ceiling: number;
   temperature: number;
   strict?: boolean;
 };

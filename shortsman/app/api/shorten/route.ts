@@ -1,8 +1,7 @@
 import { getServerConfig } from "@/lib/config";
 import { cleanOutput } from "@/lib/postprocess";
-import { countWords, presetWords, type ShortenErrorCode, type ShortenResponse } from "@/lib/presets";
+import { countWords, wordCeiling, type ShortenErrorCode, type ShortenResponse } from "@/lib/presets";
 import { estimateTokens, getLimits, hashIp } from "@/lib/limits";
-import { maxWordsFor } from "@/lib/prompt";
 import { getProvider, ShortenError } from "@/lib/provider";
 import type { ShortenResult } from "@/lib/provider/types";
 import { makeRequestSchema } from "@/lib/validate";
@@ -98,14 +97,8 @@ export async function POST(request: Request) {
   }
 
   const { text, preset, regenerate } = parsed.data;
-  const words = presetWords(preset);
   const inWords = countWords(text);
-
-  // Already about as short as requested: don't spend quota.
-  if (inWords <= words + 5) {
-    const body: ShortenResponse = { ok: true, output: text, inWords, outWords: inWords, unchanged: true };
-    return Response.json(body);
-  }
+  const ceiling = wordCeiling(preset, inWords);
 
   const { limits, salt } = getLimits();
   let models = config.GROQ_MODELS;
@@ -115,7 +108,7 @@ export async function POST(request: Request) {
     const rate = await limits.checkRate(hashIp(clientIp(request), salt));
     if (!rate.ok) return fail("RATE_LIMITED", undefined, rate.retryAfter);
 
-    const budget = await limits.availableModels(models, estimateTokens(text));
+    const budget = await limits.availableModels(models, estimateTokens(text, ceiling));
     if (!budget.ok) return fail("QUOTA", undefined, budget.retryAfter);
     models = budget.models;
   } catch (err) {
@@ -133,15 +126,15 @@ export async function POST(request: Request) {
   try {
     const provider = getProvider(models);
     const temperature = regenerate ? 0.6 : 0.3;
-    let result = await provider.shorten({ text, words, temperature });
+    let result = await provider.shorten({ text, level: preset, ceiling, temperature });
     await record(result);
     let output = cleanOutput(result.text);
 
-    // Over the word cap: one stricter retry, kept only if it's actually shorter.
+    // Over the ceiling: one stricter retry, kept only if it's actually shorter.
     // If the retry fails, the first answer is still usable.
-    if (output && countWords(output) > maxWordsFor(words)) {
+    if (output && countWords(output) > ceiling) {
       try {
-        result = await provider.shorten({ text, words, temperature, strict: true });
+        result = await provider.shorten({ text, level: preset, ceiling, temperature, strict: true });
         await record(result);
         const retried = cleanOutput(result.text);
         if (retried && countWords(retried) < countWords(output)) output = retried;
@@ -154,7 +147,12 @@ export async function POST(request: Request) {
       return fail("INVALID", "We couldn't find anything to shorten there.");
     }
 
-    const body: ShortenResponse = { ok: true, output, inWords, outWords: countWords(output) };
+    // Nothing to cut (e.g. already concise): hand back the original rather than a longer rewrite.
+    const outWords = countWords(output);
+    const body: ShortenResponse =
+      outWords >= inWords
+        ? { ok: true, output: text, inWords, outWords: inWords, unchanged: true }
+        : { ok: true, output, inWords, outWords };
     return Response.json(body);
   } catch (err) {
     if (err instanceof ShortenError) {

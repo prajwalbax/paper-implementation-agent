@@ -76,11 +76,21 @@ describe("POST /api/shorten", () => {
     expect((await post("{not json")).status).toBe(400);
   });
 
-  it("skips the model when the text is already short enough", async () => {
-    const text = "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen";
-    const res = await post({ text, preset: "m" });
-    expect(await res.json()).toMatchObject({ ok: true, output: text, unchanged: true });
-    expect(shorten).not.toHaveBeenCalled();
+  it("returns the original when the model can't make it shorter", async () => {
+    shorten.mockResolvedValueOnce(result(LONG_TEXT + " Also, extra words."));
+    const res = await post({ text: LONG_TEXT, preset: "l" });
+    expect(await res.json()).toMatchObject({ ok: true, output: LONG_TEXT, outWords: 32, unchanged: true });
+  });
+
+  it("sends the level and an input-scaled word ceiling to the provider", async () => {
+    shorten.mockResolvedValue(result("Recursion needs a base case."));
+    await post({ text: LONG_TEXT, preset: "s" });
+    await post({ text: LONG_TEXT, preset: "l" });
+    // 32 input words: S → max(8, 32×0.25) = 8; L → max(25, 32×0.6) = 25.
+    expect(shorten.mock.calls.map(([input]) => [input.level, input.ceiling])).toEqual([
+      ["s", 8],
+      ["l", 25],
+    ]);
   });
 
   it("maps a spent daily quota to 503 with Retry-After", async () => {

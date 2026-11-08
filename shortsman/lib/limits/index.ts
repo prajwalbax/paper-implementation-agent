@@ -15,9 +15,12 @@ export type LimitsConfig = {
 
 export type Blocked = { ok: false; retryAfter: number };
 
-/** Rough pre-call cost: ~4 chars per token for the input, plus system prompt and output headroom. */
-export function estimateTokens(text: string): number {
-  return Math.ceil(text.length / 4) + 600;
+/**
+ * Rough pre-call cost: ~4 chars per token for the input, ~600 for the system prompt and reasoning,
+ * plus ~1.4 tokens per word of the longest answer allowed.
+ */
+export function estimateTokens(text: string, ceilingWords = 0): number {
+  return Math.ceil(text.length / 4) + 600 + Math.ceil(ceilingWords * 1.4);
 }
 
 export function hashIp(ip: string, salt: string): string {

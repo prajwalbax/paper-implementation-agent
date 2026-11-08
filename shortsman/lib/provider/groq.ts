@@ -6,7 +6,10 @@ const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 
 // Includes the model's hidden reasoning tokens. Tighter caps (256–400) made it run out
 // mid-reasoning and return no text; only generated tokens are billed, so headroom is free.
-const MAX_COMPLETION_TOKENS = 1024;
+// Grows with the word ceiling, since L on a long input can need a few hundred words.
+function maxCompletionTokens(ceiling: number): number {
+  return Math.min(4096, Math.max(1024, ceiling * 3 + 600));
+}
 
 // Wait out a 429 on the same model only when Groq says it clears this quickly.
 const MAX_QUOTA_WAIT_S = 2;
@@ -99,9 +102,9 @@ export class GroqProvider implements ShortenProvider {
         },
         body: JSON.stringify({
           model,
-          messages: buildMessages(input.text, input.words, input.strict),
+          messages: buildMessages(input.text, input.level, input.ceiling, input.strict),
           temperature: input.temperature,
-          max_completion_tokens: MAX_COMPLETION_TOKENS,
+          max_completion_tokens: maxCompletionTokens(input.ceiling),
           reasoning_effort: "low",
           include_reasoning: false,
         }),

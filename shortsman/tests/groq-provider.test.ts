@@ -3,7 +3,7 @@ import { GroqProvider } from "@/lib/provider/groq";
 import { ShortenError } from "@/lib/provider/types";
 
 const MODELS = ["primary", "fallback"];
-const INPUT = { text: "some long text to shorten", words: 15, temperature: 0.3 };
+const INPUT = { text: "some long text to shorten", level: "m" as const, ceiling: 15, temperature: 0.3 };
 
 const ok = (content = "Short answer.") =>
   Response.json({

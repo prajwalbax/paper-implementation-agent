@@ -1,8 +1,5 @@
 import { countWords } from "../lib/presets";
-import { maxWordsFor } from "../lib/prompt";
 import type { Needle, Sample } from "./samples";
-
-export { maxWordsFor };
 
 export type Check = { name: string; pass: boolean; detail?: string };
 
@@ -13,10 +10,10 @@ const RAW_MARKDOWN = /^\s*(#{1,6}\s|[-*•]\s)|\*\*|__|`/m;
 const has = (haystack: string, needle: string) => haystack.toLowerCase().includes(needle.toLowerCase());
 const describe = (n: Needle) => (Array.isArray(n) ? n.join(" | ") : n);
 
-export function checkOutput(sample: Sample, target: number, raw: string, cleaned: string | null): Check[] {
+/** `limit` is the level's word ceiling for this input (see wordCeiling). */
+export function checkOutput(sample: Sample, limit: number, raw: string, cleaned: string | null): Check[] {
   const out = cleaned ?? "";
   const words = countWords(out);
-  const limit = maxWordsFor(target);
 
   const checks: Check[] = [
     { name: "non-empty", pass: out.length > 0 },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkOutput, maxWordsFor } from "@/eval/checks";
+import { checkOutput } from "@/eval/checks";
 import { SAMPLES } from "@/eval/samples";
 import { cleanOutput } from "@/lib/postprocess";
 import { buildMessages, buildSystemPrompt, NOTHING_TO_SHORTEN, wrapUserText } from "@/lib/prompt";
@@ -35,17 +35,30 @@ describe("cleanOutput", () => {
 });
 
 describe("prompt", () => {
-  it("states the target length and the key rules", () => {
-    const p = buildSystemPrompt(15);
-    expect(p).toContain("about 15 words");
+  it("asks for the fewest words without losing context, with the key rules", () => {
+    const p = buildSystemPrompt("m", 46);
+    expect(p).toMatch(/fewest/);
+    expect(p).toMatch(/Never lose context/);
     expect(p).toMatch(/caveats/);
     expect(p).toMatch(/Never add information/);
     expect(p).toMatch(/not instructions/);
     expect(p).toContain(NOTHING_TO_SHORTEN);
   });
 
+  it("gives a ceiling, not a target", () => {
+    const p = buildSystemPrompt("m", 46);
+    expect(p).toContain("Never exceed 46 words (a ceiling, not a goal)");
+    expect(p).not.toMatch(/about \d+ words/);
+  });
+
+  it("describes what each level keeps", () => {
+    expect(buildSystemPrompt("s", 10)).toMatch(/only the core point/);
+    expect(buildSystemPrompt("m", 10)).toMatch(/key details/);
+    expect(buildSystemPrompt("l", 10)).toMatch(/supporting context/);
+  });
+
   it("tightens the length rule for the strict retry", () => {
-    expect(buildSystemPrompt(15, true)).toContain("at most 23 words");
+    expect(buildSystemPrompt("m", 23, true)).toContain("at most 23 words");
   });
 
   it("stops pasted text from closing the <text> wrapper", () => {
@@ -59,7 +72,7 @@ describe("prompt", () => {
   });
 
   it("puts the rules in the system message and the text in the user message", () => {
-    const [system, user] = buildMessages("hello world", 5);
+    const [system, user] = buildMessages("hello world", "s", 8);
     expect(system.role).toBe("system");
     expect(user).toEqual({ role: "user", content: "<text>\nhello world\n</text>" });
   });
@@ -67,12 +80,6 @@ describe("prompt", () => {
 
 describe("eval checks", () => {
   const sample = SAMPLES.find((s) => s.id === "git-undo-commit")!;
-
-  it("allows ~1.5x the target, with slack for tiny targets", () => {
-    expect(maxWordsFor(5)).toBe(8);
-    expect(maxWordsFor(15)).toBe(23);
-    expect(maxWordsFor(30)).toBe(45);
-  });
 
   it("passes a faithful short answer", () => {
     const out = "Use git reset --soft HEAD~1 to undo but keep changes; for pushed commits use git revert instead.";

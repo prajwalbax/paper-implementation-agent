@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countWords, DEFAULT_PRESET, PRESETS, presetWords } from "@/lib/presets";
+import { countWords, DEFAULT_PRESET, PRESETS, wordCeiling } from "@/lib/presets";
 import { makeRequestSchema, sanitizeInput } from "@/lib/validate";
 
 const schema = makeRequestSchema({ maxChars: 100, minWords: 3 });
@@ -17,14 +17,20 @@ describe("countWords", () => {
 });
 
 describe("presets", () => {
-  it("maps S/M/L to ~5/15/30 words, defaulting to M", () => {
-    expect(PRESETS.map((p) => [p.label, p.words])).toEqual([
-      ["S", 5],
-      ["M", 15],
-      ["L", 30],
-    ]);
-    expect(presetWords("s")).toBe(5);
+  it("offers S/M/L levels, defaulting to M", () => {
+    expect(PRESETS.map((p) => p.label)).toEqual(["S", "M", "L"]);
     expect(DEFAULT_PRESET).toBe("m");
+  });
+
+  it("scales the word ceiling with the input, tighter for smaller sizes", () => {
+    expect([wordCeiling("s", 200), wordCeiling("m", 200), wordCeiling("l", 200)]).toEqual([50, 80, 120]);
+    expect(wordCeiling("m", 1000)).toBe(400);
+  });
+
+  it("uses a floor for short inputs but never exceeds the input", () => {
+    expect(wordCeiling("s", 20)).toBe(8);
+    expect(wordCeiling("m", 20)).toBe(15);
+    expect(wordCeiling("l", 20)).toBe(20);
   });
 });
 

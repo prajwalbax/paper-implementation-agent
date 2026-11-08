@@ -53,7 +53,7 @@ test("size picker sends the chosen preset and regenerate flag", async ({ page })
   const requests = await mockApi(page, [ok("Base case or overflow."), ok("Always add a base case.")]);
   await page.getByLabel("Your long text").fill(LONG);
   await page.getByText("S", { exact: true }).click();
-  await expect(page.getByText("~5 words")).toBeVisible();
+  await expect(page.getByText("just the essentials")).toBeVisible();
 
   await page.getByRole("button", { name: "Shorten it" }).click();
   await expect(page.getByText("Base case or overflow.")).toBeVisible();
@@ -104,7 +104,7 @@ test("shows the snack break when the daily quota is spent", async ({ page }) => 
 test("example cards load text and size into the tool", async ({ page }) => {
   await page.getByRole("button", { name: "Try this one: For devs" }).click();
   await expect(page.getByLabel("Your long text")).toHaveValue(/git reset --soft HEAD~1/);
-  await expect(page.getByRole("radio", { name: "Large, about 30 words" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Large: plus useful context" })).toBeChecked();
 });
 
 test("privacy page and skip link", async ({ page }) => {

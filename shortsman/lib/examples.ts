@@ -6,7 +6,7 @@ export type Example = {
   audience: string;
   preset: PresetId;
   before: string;
-  /** A real output from the prompt eval (v4, gpt-oss-120b, 2026-11-01), not hand-written. */
+  /** A real output from the prompt eval (v6, gpt-oss-120b, 2026-11-08), not hand-written. */
   after: string;
 };
 
@@ -23,7 +23,7 @@ export const EXAMPLES: Example[] = [
     preset: "l",
     before: sampleText("git-undo-commit"),
     after:
-      "Use git reset --soft HEAD~1 to undo the last commit while keeping changes staged. Do not reset commits already pushed to a shared branch; instead use git revert to avoid rewriting history.",
+      "To undo the last commit but keep changes staged, run git reset --soft HEAD~1; it moves the branch back one commit without altering the working directory or index. Do not use reset on commits already pushed to a shared branch—rewriting history can break teammates. Instead use git revert, which adds a new commit that undoes the changes.",
   },
   {
     id: "photosynthesis",
@@ -31,7 +31,7 @@ export const EXAMPLES: Example[] = [
     preset: "m",
     before: sampleText("photosynthesis"),
     after:
-      "Photosynthesis converts CO2 and water using sunlight in chloroplasts with chlorophyll into glucose and oxygen.",
+      "Photosynthesis lets plants, algae and some bacteria use chlorophyll in chloroplasts to turn sunlight, carbon dioxide and water into glucose and release oxygen. This converts solar energy into chemical energy for growth and supplies the oxygen we breathe.",
   },
   {
     id: "follow-up-email",
@@ -39,6 +39,6 @@ export const EXAMPLES: Example[] = [
     preset: "m",
     before: sampleText("follow-up-email"),
     after:
-      "Wait 3-5 business days before following up on an important email; keep follow-up short, friendly, and non-accusatory.",
+      "Wait 3-5 business days after no reply, then send a short, friendly reminder that restates your request and makes replying easy; avoid sounding impatient or accusatory.",
   },
 ];
