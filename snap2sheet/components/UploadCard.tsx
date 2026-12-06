@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { api, ApiError } from "@/lib/client";
@@ -7,6 +8,13 @@ import type { ReceiptView } from "@/lib/receipts";
 
 const MAX_MB = 10;
 const STEPS = ["Uploading photo…", "Reading the receipt…", "Checking the numbers…"];
+
+/** Synthetic receipts (no real people or businesses) so visitors can try the tool without their own. */
+export const SAMPLES = [
+  { id: "restaurant-bill", label: "Restaurant bill", note: "CGST + SGST", src: "/samples/restaurant-bill.jpg" },
+  { id: "fuel-receipt", label: "Fuel receipt", note: "UPI, no tax split", src: "/samples/fuel-receipt.jpg" },
+  { id: "gst-invoice", label: "GST invoice", note: "Inter-state IGST", src: "/samples/gst-invoice.jpg" },
+] as const;
 
 export function UploadCard() {
   const router = useRouter();
@@ -17,6 +25,19 @@ export function UploadCard() {
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
+
+  async function trySample(sample: (typeof SAMPLES)[number]) {
+    if (busy) return;
+    setError(null);
+    try {
+      const res = await fetch(sample.src);
+      if (!res.ok) throw new Error();
+      const blob = await res.blob();
+      await upload(new File([blob], `${sample.id}.jpg`, { type: "image/jpeg" }));
+    } catch {
+      setError("Couldn't load the sample. Please try again.");
+    }
+  }
 
   async function upload(file: File | undefined) {
     if (!file || busy) return;
@@ -75,7 +96,7 @@ export function UploadCard() {
             <div className="h-full bg-brand transition-all duration-700" style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} />
           </div>
           <p className="font-medium">{STEPS[step]}</p>
-          <p className="text-sm text-ink-soft">Usually takes 5–15 seconds.</p>
+          <p className="text-sm text-ink-soft">Usually takes 10–30 seconds.</p>
         </div>
       ) : (
         <div className="flex flex-col items-center gap-4">
@@ -113,6 +134,33 @@ export function UploadCard() {
             className="hidden"
             onChange={(e) => upload(e.target.files?.[0])}
           />
+
+          <div className="mt-2 w-full border-t border-line pt-5">
+            <p className="text-sm font-medium">No receipt handy? Try a sample:</p>
+            <ul className="mt-3 grid grid-cols-3 gap-2 sm:gap-3">
+              {SAMPLES.map((s) => (
+                <li key={s.id}>
+                  <button
+                    type="button"
+                    onClick={() => trySample(s)}
+                    aria-label={`Try the sample ${s.label.toLowerCase()}`}
+                    className="group flex w-full flex-col items-center gap-1.5 rounded-lg border border-line bg-paper p-2 text-center transition hover:border-brand hover:bg-brand-tint"
+                  >
+                    <Image
+                      src={s.src}
+                      alt=""
+                      width={160}
+                      height={120}
+                      loading="eager"
+                      className="h-20 w-full rounded object-cover object-top sm:h-24"
+                    />
+                    <span className="text-xs font-medium sm:text-sm">{s.label}</span>
+                    <span className="hidden text-xs text-ink-soft sm:block">{s.note}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       )}
       {error && (

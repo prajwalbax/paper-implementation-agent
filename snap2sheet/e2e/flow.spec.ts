@@ -95,3 +95,13 @@ test("deleting a receipt removes it", async ({ page }) => {
   const res = await page.goto(url);
   expect(res?.status()).toBe(404);
 });
+
+test("a visitor without a receipt can try a sample", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByText("No receipt handy? Try a sample:")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Try the sample/ })).toHaveCount(3);
+  await page.getByRole("button", { name: "Try the sample gst invoice" }).click();
+  await page.waitForURL(/\/r\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { name: "Check the details" })).toBeVisible();
+  await expect(page.getByAltText("Uploaded receipt")).toBeVisible();
+});

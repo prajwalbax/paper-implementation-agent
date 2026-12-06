@@ -22,6 +22,7 @@ Extraction runs on OpenRouter by default, using the free vision model `nvidia/ne
 
 | Step | Where |
 |---|---|
+| Try a sample: three synthetic receipts (restaurant, fuel, inter-state GST invoice) run through the real pipeline from the upload card | `components/UploadCard.tsx`, `public/samples/` |
 | Upload: decode-checked, EXIF-rotated, resized to 1568px, metadata stripped | `app/api/receipts/route.ts`, `lib/image.ts` |
 | Extraction: vision model with strict JSON-schema output (from the zod schema). OpenRouter (default, fallback models, one retry) or Claude (refusal fallback) | `lib/extract/openrouter.ts`, `lib/extract/claude.ts`, `lib/extract/factory.ts`, `lib/extract/prompt.ts`, `lib/schema.ts` |
 | Normalisation: "₹1,23,456/-" → `"123456.00"`; unreadable values become null and get flagged | `lib/validate/index.ts` (`normalizeExtraction`) |
