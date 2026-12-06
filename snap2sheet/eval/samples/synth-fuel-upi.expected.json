@@ -1,0 +1,13 @@
+{
+  "document_type": "receipt",
+  "vendor_name": "Shree Balaji Fuel Station",
+  "vendor_gstin": "29AAGCB7383J1Z4",
+  "invoice_number": "884213",
+  "invoice_date": "2026-12-02",
+  "cgst": null,
+  "sgst": null,
+  "igst": null,
+  "total": "2000.00",
+  "line_items_count": 1,
+  "payment_mode": "upi"
+}

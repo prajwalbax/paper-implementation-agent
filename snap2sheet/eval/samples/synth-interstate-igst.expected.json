@@ -1,0 +1,15 @@
+{
+  "document_type": "tax_invoice",
+  "vendor_name": "Rajdhani Office Supplies Pvt Ltd",
+  "vendor_gstin": "07AAACR5055K1Z9",
+  "buyer_gstin": "27AABCU9603R1ZN",
+  "invoice_number": "ROS/26-27/1188",
+  "invoice_date": "2026-11-25",
+  "subtotal": "7700.00",
+  "cgst": null,
+  "sgst": null,
+  "igst": "1386.00",
+  "total": "9086.00",
+  "line_items_count": 2,
+  "payment_mode": "credit"
+}

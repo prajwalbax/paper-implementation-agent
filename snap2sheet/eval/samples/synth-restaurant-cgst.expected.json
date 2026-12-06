@@ -1,0 +1,14 @@
+{
+  "document_type": "tax_invoice",
+  "vendor_name": "Udupi Krishna Bhavan",
+  "vendor_gstin": "27AABCU9603R1ZN",
+  "invoice_number": "UKB/2611/0457",
+  "invoice_date": "2026-11-14",
+  "subtotal": "465.00",
+  "cgst": "11.63",
+  "sgst": "11.63",
+  "igst": null,
+  "total": "488.00",
+  "line_items_count": 3,
+  "payment_mode": "upi"
+}

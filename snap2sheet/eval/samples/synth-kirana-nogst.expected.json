@@ -1,0 +1,13 @@
+{
+  "document_type": "receipt",
+  "vendor_name": "Gupta General Store",
+  "vendor_gstin": null,
+  "invoice_number": "2231",
+  "invoice_date": "2026-11-28",
+  "cgst": null,
+  "sgst": null,
+  "igst": null,
+  "total": "672.00",
+  "line_items_count": 4,
+  "payment_mode": null
+}

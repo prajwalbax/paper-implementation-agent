@@ -1,0 +1,15 @@
+{
+  "document_type": "receipt",
+  "vendor_name": "New Life Medicals",
+  "vendor_gstin": "33AAKFT4821M1ZW",
+  "invoice_number": "NLM-55120",
+  "invoice_date": "2026-12-06",
+  "subtotal": "288.00",
+  "discount": "32.00",
+  "cgst": "17.28",
+  "sgst": "17.28",
+  "igst": null,
+  "total": "323.00",
+  "line_items_count": 3,
+  "payment_mode": "cash"
+}

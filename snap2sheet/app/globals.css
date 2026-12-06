@@ -1,0 +1,39 @@
+@import "tailwindcss";
+
+@theme static {
+  --color-ink: #17201b;
+  --color-ink-soft: #4f5a53;
+  --color-paper: #f7f6f1;
+  --color-card: #ffffff;
+  --color-line: #dcdfd8;
+  --color-brand: #0f7b5f;
+  --color-brand-dark: #0a5d48;
+  --color-brand-tint: #e3f2ec;
+  --color-warn: #b7791f;
+  --color-warn-tint: #fdf3dc;
+  --color-error: #c0392b;
+  --color-error-tint: #fbe7e4;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --radius-card: 14px;
+}
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
