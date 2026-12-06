@@ -1,5 +1,6 @@
 import "server-only";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, lt, sql } from "drizzle-orm";
+import { sendAlert, spendLevel } from "./alerts";
 import { getServerConfig } from "./config";
 import { getDb, schema } from "./db";
 
@@ -48,14 +49,37 @@ export async function releaseUpload(visitorId: string) {
 }
 
 export async function recordSpend(costMicros: number) {
-  await getDb()
+  const cfg = getServerConfig();
+  const db = getDb();
+  const month = thisMonth();
+  const [row] = await db
     .insert(schema.spendMonthly)
-    .values({ month: thisMonth(), costMicros, extractions: 1 })
+    .values({ month, costMicros, extractions: 1 })
     .onConflictDoUpdate({
       target: schema.spendMonthly.month,
       set: {
         costMicros: sql`${schema.spendMonthly.costMicros} + ${costMicros}`,
         extractions: sql`${schema.spendMonthly.extractions} + 1`,
       },
-    });
+    })
+    .returning();
+
+  const level = spendLevel(row.costMicros, cfg.MONTHLY_SPEND_CAP_USD);
+  if (level > row.alertLevel) {
+    // Conditional update so concurrent requests send each alert only once.
+    const claimed = await db
+      .update(schema.spendMonthly)
+      .set({ alertLevel: level })
+      .where(and(eq(schema.spendMonthly.month, month), lt(schema.spendMonthly.alertLevel, level)))
+      .returning({ month: schema.spendMonthly.month });
+    if (claimed.length) {
+      const spent = (row.costMicros / 1e6).toFixed(2);
+      await sendAlert(
+        level === 100 ? "spend_100" : "spend_80",
+        level === 100
+          ? `Monthly spend cap reached: $${spent} of $${cfg.MONTHLY_SPEND_CAP_USD}. New uploads are paused until next month or a higher MONTHLY_SPEND_CAP_USD.`
+          : `Monthly spend at 80% of cap: $${spent} of $${cfg.MONTHLY_SPEND_CAP_USD} after ${row.extractions} extractions.`,
+      );
+    }
+  }
 }

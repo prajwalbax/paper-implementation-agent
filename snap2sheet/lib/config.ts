@@ -8,9 +8,20 @@ const num = (fallback: number) => z.coerce.number().positive().default(fallback)
 
 const schema = z.object({
   DATABASE_URL: z.string().default("postgres://snap:snap@localhost:5433/snap2sheet"),
-  EXTRACT_MODEL: z.string().default("claude-opus-5-5"),
+  // "openrouter" (default; free models) or "anthropic" (Claude API).
+  EXTRACT_PROVIDER: z.enum(["openrouter", "anthropic"]).default("openrouter"),
+  /** Empty = the provider's default model (see lib/extract/factory.ts). */
+  EXTRACT_MODEL: z.string().optional().transform((v) => v || undefined),
   EXTRACT_EFFORT: z.enum(["low", "medium", "high", "xhigh", "max"]).default("low"),
-  EXTRACT_TIMEOUT_MS: int(60_000),
+  EXTRACT_TIMEOUT_MS: int(90_000),
+  OPENROUTER_API_KEY: z.string().optional(),
+  /** Comma-separated models OpenRouter tries if the main one is down or rate limited. */
+  // openrouter/free = OpenRouter picks any free model supporting the request (image + JSON schema).
+  // Set to "none" to disable fallbacks.
+  OPENROUTER_FALLBACK_MODELS: z
+    .string()
+    .optional()
+    .transform((s) => (s === "none" ? [] : (s || "openrouter/free").split(",").map((m) => m.trim()).filter(Boolean))),
   // Fixture extractor for local dev and e2e. Never in a real production deploy.
   EXTRACT_MOCK: z
     .enum(["0", "1"])
@@ -23,9 +34,16 @@ const schema = z.object({
   UPLOADS_PER_DAY_ANON: int(5),
   UPLOADS_PER_DAY_USER: int(50),
   MONTHLY_SPEND_CAP_USD: num(50),
-  PRICE_INPUT_PER_MTOK: num(4),
-  PRICE_OUTPUT_PER_MTOK: num(20),
+  // Only used when the provider doesn't report cost itself (OpenRouter does; Claude doesn't).
+  PRICE_INPUT_PER_MTOK: z.coerce.number().nonnegative().default(4),
+  PRICE_OUTPUT_PER_MTOK: z.coerce.number().nonnegative().default(20),
   CRON_SECRET: z.string().optional(),
+  // Optional Slack/Discord incoming webhook for spend (80%, 100% of cap) and config alerts.
+  ALERT_WEBHOOK_URL: z
+    .string()
+    .optional()
+    .transform((v) => v || undefined)
+    .pipe(z.string().url().optional()),
 });
 
 export type ServerConfig = z.infer<typeof schema>;

@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import ExcelJS from "exceljs";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 // Server runs with EXTRACT_MOCK=1: every upload returns the fixture bill whose total is misread
@@ -29,9 +31,35 @@ test("photo → review → fix flagged total → confirm → download", async ({
   await page.getByRole("button", { name: "Confirm and save" }).click();
   await expect(page.getByText(/Saved\. It's included/)).toBeVisible();
 
-  const download = page.waitForEvent("download");
+  // Open the actual downloaded workbook and check what an accountant would see.
+  const xlsxDownload = page.waitForEvent("download");
   await page.getByRole("link", { name: "Excel" }).click();
-  expect((await download).suggestedFilename()).toMatch(/^snap2sheet-\d{4}-\d{2}-\d{2}\.xlsx$/);
+  const xlsx = await xlsxDownload;
+  expect(xlsx.suggestedFilename()).toMatch(/^snap2sheet-\d{4}-\d{2}-\d{2}\.xlsx$/);
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.readFile(await xlsx.path());
+  const sheet = wb.getWorksheet("Receipts")!;
+  const headers = (sheet.getRow(1).values as unknown[]).slice(1);
+  expect(headers.slice(0, 4)).toEqual(["Date", "Vendor", "Vendor GSTIN", "Invoice No"]);
+  const col = (name: string) => headers.indexOf(name) + 1;
+  const row = sheet.getRow(2);
+  expect(row.getCell(col("Vendor")).value).toBe("Udupi Grand Restaurant");
+  expect(row.getCell(col("Date")).value).toEqual(new Date(Date.UTC(2026, 10, 20)));
+  expect(row.getCell(col("Total")).value).toBe(1770);
+  expect(row.getCell(col("CGST")).value).toBe(135);
+  expect(row.getCell(col("Total")).numFmt).toContain("₹");
+  expect(row.getCell(col("Open Issues")).value).toBeNull();
+  const items = wb.getWorksheet("Line Items")!;
+  expect(items.getRow(2).getCell(4).value).toBe("Masala Dosa");
+  expect(items.getRow(3).getCell(4).value).toBe("Veg Thali");
+
+  // And the CSV: UTF-8 BOM so Excel shows ₹ and Indian names correctly.
+  const csvDownload = page.waitForEvent("download");
+  await page.getByRole("link", { name: "CSV" }).click();
+  const csv = await readFile(await (await csvDownload).path(), "utf8");
+  expect(csv.charCodeAt(0)).toBe(0xfeff);
+  expect(csv).toContain("2026-11-20,Udupi Grand Restaurant,27AAPFU0939F1ZV,UG/24-25/1042");
+  expect(csv).toContain(",1770.00,");
 
   await page.getByRole("link", { name: "← All receipts" }).click();
   await expect(page.getByText("Udupi Grand Restaurant")).toBeVisible();

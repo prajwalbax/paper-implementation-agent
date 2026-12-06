@@ -52,6 +52,8 @@ export const spendMonthly = pgTable("spend_monthly", {
   month: text("month").primaryKey(),
   costMicros: bigint("cost_micros", { mode: "number" }).notNull().default(0),
   extractions: integer("extractions").notNull().default(0),
+  /** Highest spend alert already sent this month: 0, 80 or 100 (% of cap). */
+  alertLevel: integer("alert_level").notNull().default(0),
 });
 
 export type ReceiptRow = typeof receipts.$inferSelect;

@@ -28,9 +28,15 @@ function moneyEq(a: unknown, b: unknown) {
   return new Decimal(a as string).abs().eq(new Decimal(b as string).abs()); // discount sign conventions vary
 }
 
+/** Arithmetic errors implicate every amount: the reviewer has to recheck the numbers anyway. */
+const RECONCILIATION_ERRORS = new Set(["total_mismatch", "items_vs_subtotal", "tax_rate_mismatch", "cgst_sgst_pair", "cgst_sgst_mismatch", "igst_with_cgst"]);
+
 export function scoreSample(expected: Expected, got: ReceiptData | null, flags: Flag[]): FieldResult[] {
+  const numbersFlagged = flags.some((f) => f.severity === "error" && RECONCILIATION_ERRORS.has(f.code));
   return Object.entries(expected).map(([field, exp]) => {
-    const flagged = flags.some((f) => f.path === field || f.path === "" || (field === "line_items_count" && f.path.startsWith("line_items")));
+    const flagged =
+      flags.some((f) => f.path === field || f.path === "" || (field === "line_items_count" && f.path.startsWith("line_items"))) ||
+      (MONEY.has(field) && numbersFlagged);
     if (!got) return { field, pass: false, expected: exp, got: null, flagged: false };
     let value: unknown;
     let pass: boolean;

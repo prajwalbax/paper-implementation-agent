@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { alertConfigErrorThrottled } from "@/lib/alerts";
 import { getServerConfig } from "@/lib/config";
 import { getDb, schema } from "@/lib/db";
 import { estimateCostMicros, ExtractError, getExtractor, type ExtractErrorCode } from "@/lib/extract";
@@ -67,13 +68,14 @@ export async function POST(req: Request) {
     if (e instanceof ExtractError) {
       // Log the code only, never receipt contents.
       console.error(`[extract] ${e.code}: ${e.message}`);
+      if (e.code === "CONFIG") alertConfigErrorThrottled(e.message);
       const m = EXTRACT_ERRORS[e.code];
       return jsonError(m.status, e.code.toLowerCase(), m.message);
     }
     throw e;
   }
 
-  const costMicros = estimateCostMicros(result.usage);
+  const costMicros = estimateCostMicros(result);
   await recordSpend(costMicros);
 
   const { data, flags: extractionFlags } = normalizeExtraction(result.extraction);

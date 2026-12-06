@@ -1,0 +1,1 @@
+ALTER TABLE "spend_monthly" ADD COLUMN "alert_level" integer DEFAULT 0 NOT NULL;

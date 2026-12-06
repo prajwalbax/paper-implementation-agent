@@ -23,6 +23,8 @@ export interface ExtractResult {
   model: string;
   promptVersion: string;
   usage: ExtractUsage;
+  /** Exact cost when the provider reports it (OpenRouter does), in micro-dollars. */
+  costMicros?: number;
 }
 
 export interface ExtractImage {

@@ -1,10 +1,10 @@
 import type { Extraction, Flag, ReceiptData } from "../schema";
+import { checkPrintedDate, MAX_AGE_DAYS } from "./dates";
 import { checkGstin, cleanGstin } from "./gstin";
 import { Decimal, dec, isMoney, normalizeMoney, normalizeNumber, sum } from "./money";
 
 /** ±₹1 covers rupee rounding on printed bills. */
 export const TOLERANCE = new Decimal(1);
-const MAX_AGE_DAYS = 730;
 
 export interface NormalizeResult {
   data: ReceiptData;
@@ -12,7 +12,7 @@ export interface NormalizeResult {
 }
 
 /** Model output → canonical ReceiptData. Values that can't be parsed become null and get flagged. */
-export function normalizeExtraction(e: Extraction): NormalizeResult {
+export function normalizeExtraction(e: Extraction, today: Date = new Date()): NormalizeResult {
   const flags: Flag[] = [];
   const m = (path: string, v: string | null) => {
     const out = normalizeMoney(v);
@@ -52,6 +52,7 @@ export function normalizeExtraction(e: Extraction): NormalizeResult {
     total: m("total", e.total),
     payment_mode: e.payment_mode,
   };
+  flags.push(...checkPrintedDate(e.date_as_printed, date, today));
   // Model self-reported low confidence becomes a soft warning so the reviewer looks there first.
   for (const [field, level] of Object.entries(e.confidence)) {
     if (level === "low") {
@@ -141,6 +142,8 @@ export function validateReceipt(r: ReceiptData, today: Date = new Date()): Flag[
     add("sgst", "cgst_sgst_mismatch", "error", `CGST (₹${r.cgst}) and SGST (₹${r.sgst}) should be equal.`);
   }
   const taxTotal = sum([r.cgst, r.sgst, r.igst, r.cess]);
+  // Bills print discounts as "32.00" or "-32.00"; either way it reduces the amount.
+  const discount = dec(r.discount).abs();
 
   // Subtotal: printed value, else sum of line items.
   const itemsSum = sum(r.line_items.map((li) => li.amount));
@@ -150,7 +153,7 @@ export function validateReceipt(r: ReceiptData, today: Date = new Date()): Flag[
     const sub = dec(r.subtotal);
     const matchesExcl = itemsSum.minus(sub).abs().lte(TOLERANCE);
     const matchesIncl = itemsSum.minus(sub.plus(taxTotal)).abs().lte(TOLERANCE);
-    const matchesAfterDiscount = itemsSum.minus(dec(r.discount)).minus(sub).abs().lte(TOLERANCE);
+    const matchesAfterDiscount = itemsSum.minus(discount).minus(sub).abs().lte(TOLERANCE);
     if (!matchesExcl && !matchesIncl && !matchesAfterDiscount) {
       add("subtotal", "items_vs_subtotal", "error", `Line items add up to ₹${fmt(itemsSum)}, but subtotal says ₹${r.subtotal}.`);
     }
@@ -174,10 +177,10 @@ export function validateReceipt(r: ReceiptData, today: Date = new Date()): Flag[
     if (base) {
       const roundOff = dec(r.round_off);
       const candidates = [
-        base.plus(taxTotal).minus(dec(r.discount)).plus(roundOff),
+        base.plus(taxTotal).minus(discount).plus(roundOff),
         base.plus(taxTotal).plus(roundOff), // discount already inside subtotal
         base.plus(roundOff), // tax-inclusive subtotal
-        base.minus(dec(r.discount)).plus(roundOff),
+        base.minus(discount).plus(roundOff),
       ];
       if (!candidates.some((c) => c.minus(total).abs().lte(TOLERANCE))) {
         add("total", "total_mismatch", "error", `Subtotal + taxes − discount = ₹${fmt(candidates[0])}, but total says ₹${r.total}.`);

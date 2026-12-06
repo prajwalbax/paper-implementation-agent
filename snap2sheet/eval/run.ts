@@ -3,8 +3,10 @@
  *
  *   npm run eval
  *   npm run eval -- --only synth-fuel-upi,synth-restaurant-cgst
- *   npm run eval -- --model claude-haiku-5-5 --effort medium
+ *   npm run eval -- --model google/gemma-4-31b-it:free --effort medium
+ *   npm run eval -- --provider anthropic --model claude-haiku-5-5
  *   npm run eval -- --mock          (harness smoke test, no API calls)
+ *   npm run eval -- --fallbacks openrouter/free   (include OpenRouter fallbacks; off by default)
  *
  * Writes eval/results/<timestamp>-<promptVersion>-<model>-<effort>.json and exits 1 below the gates.
  */
@@ -17,7 +19,7 @@ import { parseArgs } from "node:util";
 
 loadEnvConfig(process.cwd());
 
-const { ClaudeExtractor } = await import("../lib/extract/claude");
+const { createExtractor } = await import("../lib/extract/factory");
 const { MockExtractor } = await import("../lib/extract/mock");
 const { EXTRACT_PROMPT_VERSION } = await import("../lib/extract/prompt");
 const { ExtractError } = await import("../lib/extract/types");
@@ -35,10 +37,13 @@ const { values } = parseArgs({
     concurrency: { type: "string", default: "3" },
     // Exercise the harness without API calls (every sample gets the same fixture).
     mock: { type: "boolean", default: false },
+    provider: { type: "string" },
+    // Off by default so a run measures the chosen model alone, not whatever it fell back to.
+    fallbacks: { type: "string" },
   },
 });
 
-const model = values.model ?? process.env.EXTRACT_MODEL ?? "claude-opus-5-5";
+const provider = (values.provider ?? process.env.EXTRACT_PROVIDER ?? "openrouter") as "openrouter" | "anthropic";
 const effort = values.effort ?? process.env.EXTRACT_EFFORT ?? "low";
 const priceIn = Number(process.env.PRICE_INPUT_PER_MTOK ?? 4);
 const priceOut = Number(process.env.PRICE_OUTPUT_PER_MTOK ?? 20);
@@ -69,7 +74,16 @@ async function findImage(id: string) {
   throw new Error(`No image for ${id}`);
 }
 
-const extractor = values.mock ? new MockExtractor() : new ClaudeExtractor({ model, effort: effort as "low", timeoutMs: 120_000 });
+const built = createExtractor({
+  provider,
+  model: values.model ?? (process.env.EXTRACT_MODEL || undefined),
+  effort,
+  timeoutMs: 180_000,
+  openrouterApiKey: process.env.OPENROUTER_API_KEY,
+  openrouterFallbackModels: (values.fallbacks ?? "").split(",").map((m) => m.trim()).filter(Boolean),
+});
+const model = values.mock ? "mock" : built.model;
+const extractor = values.mock ? new MockExtractor() : built.extractor;
 
 interface SampleResult {
   id: string;
@@ -93,7 +107,7 @@ async function runOne(id: string): Promise<SampleResult> {
       id,
       ok: true,
       ms: Date.now() - started,
-      costMicros: res.usage.inputTokens * priceIn + res.usage.outputTokens * priceOut,
+      costMicros: res.costMicros ?? res.usage.inputTokens * priceIn + res.usage.outputTokens * priceOut,
       fields: scoreSample(expected, data, flags),
       flags: flags.map(({ path, code, severity }) => ({ path, code, severity })),
     };
@@ -135,7 +149,7 @@ for (const r of results) {
 const pct = (a: number, b: number) => (b ? `${((a / b) * 100).toFixed(0)}%` : "n/a");
 const totalCost = results.reduce((a, r) => a + r.costMicros, 0) / 1e6;
 
-console.log(`\nModel ${model} · effort ${effort} · prompt ${EXTRACT_PROMPT_VERSION} · ${n} samples`);
+console.log(`\n${provider} · model ${model} · effort ${effort} · prompt ${EXTRACT_PROMPT_VERSION} · ${n} samples`);
 console.log(`Valid results: ${valid}/${n} (${pct(valid, n)})`);
 console.log("\nField               accuracy   silently wrong");
 for (const [field, s] of [...byField.entries()].sort()) {
@@ -146,10 +160,11 @@ console.log(`\nCost: $${totalCost.toFixed(4)} total, $${(totalCost / Math.max(va
 const resultsDir = path.join(process.cwd(), "eval", "results");
 await mkdir(resultsDir, { recursive: true });
 const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-const file = path.join(resultsDir, `${stamp}-${EXTRACT_PROMPT_VERSION}-${model}-${effort}.json`);
+const safeModel = model.replace(/[^a-zA-Z0-9.-]+/g, "_");
+const file = path.join(resultsDir, `${stamp}-${EXTRACT_PROMPT_VERSION}-${safeModel}-${effort}.json`);
 await writeFile(
   file,
-  JSON.stringify({ model, effort, promptVersion: EXTRACT_PROMPT_VERSION, n, valid, totalCostUsd: totalCost, fields: Object.fromEntries(byField), results }, null, 2),
+  JSON.stringify({ provider, model, effort, promptVersion: EXTRACT_PROMPT_VERSION, n, valid, totalCostUsd: totalCost, fields: Object.fromEntries(byField), results }, null, 2),
 );
 console.log(`Saved ${path.relative(process.cwd(), file)}`);
 
